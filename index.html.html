@@ -1,0 +1,1438 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LiderCRM — Lead & Müşteri Takip</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom scrollbar for clean UI */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f8fafc;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .kanban-col {
+            min-height: 450px;
+        }
+        .dragging {
+            opacity: 0.5;
+            transform: scale(0.98);
+        }
+        .drag-over {
+            background-color: #eef2ff !important;
+            border-color: #6366f1 !important;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Üst Navigasyon Çubuğu -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <!-- Logo -->
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm shadow-brand-600/20">
+                    <i data-lucide="layers" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="text-base font-bold text-slate-900 leading-tight">LiderCRM</h1>
+                    <p class="text-[11px] font-medium text-slate-500 hidden sm:block">Lead & Müşteri Takip Sistemi</p>
+                </div>
+            </div>
+
+            <!-- Sağ Aksiyon Butonları -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <button onclick="openImportModal()" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 hover:text-slate-900 transition-colors" title="CSV İçe Aktar">
+                    <i data-lucide="upload" class="w-4 h-4 text-slate-500"></i>
+                    <span class="hidden md:inline">İçe Aktar (CSV)</span>
+                </button>
+                <button onclick="exportToCSV()" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 hover:text-slate-900 transition-colors" title="Excel/CSV İndir">
+                    <i data-lucide="download" class="w-4 h-4 text-slate-500"></i>
+                    <span class="hidden md:inline">CSV Dışa Aktar</span>
+                </button>
+                <button onclick="copyShareLink()" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-brand-700 bg-brand-50 border border-brand-100 rounded-lg hover:bg-brand-100 transition-colors" title="Görünüm Linkini Kopyala">
+                    <i data-lucide="share-2" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Paylaş</span>
+                </button>
+                <button onclick="openAddModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-brand-600 rounded-lg hover:bg-brand-700 shadow-sm shadow-brand-600/20 transition-all active:scale-[0.98]">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span>Yeni Kayıt</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Ana İçerik -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- 1. Özet Kartları (KPI) -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="kpi-container">
+            <!-- JS ile doldurulacak -->
+        </section>
+
+        <!-- 2. Kontrol Çubuğu (Filtreler, Arama, Görünüm Değiştirici) -->
+        <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-4">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <!-- Arama Çubuğu -->
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-1">
+                    <div class="relative flex-1 max-w-md">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                        <input 
+                            type="text" 
+                            id="search-input" 
+                            oninput="handleSearch(this.value)"
+                            placeholder="İsim, şirket, e-posta veya telefon ara..." 
+                            class="w-full pl-10 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all"
+                        >
+                    </div>
+                    <!-- Ürün Kategorisi Filtresi -->
+                    <div class="relative">
+                        <select id="category-filter" onchange="handleCategoryFilter(this.value)" class="w-full sm:w-auto pl-3 pr-8 py-2 text-xs sm:text-sm font-medium bg-slate-50 border border-slate-200 rounded-xl text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all">
+                            <option value="Tümü">Tüm Kategoriler</option>
+                        </select>
+                    </div>
+                    <!-- Hatırlatıcı Filtresi -->
+                    <button id="btn-filter-reminders" onclick="toggleReminderFilter()" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-amber-50 hover:text-amber-700 hover:border-amber-200 transition-all whitespace-nowrap">
+                        <i data-lucide="bell-ring" class="w-4 h-4 text-amber-500"></i>
+                        <span>Hatırlatıcılar</span>
+                        <span id="reminder-filter-badge" class="hidden px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-rose-500 text-white">0</span>
+                    </button>
+                </div>
+
+                <!-- Görünüm Değiştirici (Tablo vs Kanban) -->
+                <div class="flex items-center justify-between sm:justify-end gap-3">
+                    <span class="text-xs font-medium text-slate-500 hidden sm:inline">Görünüm:</span>
+                    <div class="inline-flex p-1 bg-slate-100 rounded-xl border border-slate-200/60">
+                        <button id="btn-view-table" onclick="switchView('table')" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all">
+                            <i data-lucide="table-2" class="w-3.5 h-3.5"></i>
+                            Tablo
+                        </button>
+                        <button id="btn-view-kanban" onclick="switchView('kanban')" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all">
+                            <i data-lucide="kanban" class="w-3.5 h-3.5"></i>
+                            Kanban
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Durum Filtre Sekmeleri -->
+            <div class="flex items-center gap-2 overflow-x-auto pb-1 pt-1 border-t border-slate-100" id="filter-tabs">
+                <!-- JS ile doldurulacak -->
+            </div>
+        </section>
+
+        <!-- 3. Tablo Görünümü -->
+        <section id="table-view" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50/80 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                            <th class="py-3.5 px-5">Kişi & Şirket</th>
+                            <th class="py-3.5 px-4">Kategori</th>
+                            <th class="py-3.5 px-4">Durum</th>
+                            <th class="py-3.5 px-4">Hatırlatıcı</th>
+                            <th class="py-3.5 px-4">Tahmini Değer</th>
+                            <th class="py-3.5 px-4 hidden md:table-cell">İletişim</th>
+                            <th class="py-3.5 px-5 text-right">İşlem</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-body" class="divide-y divide-slate-100 text-sm">
+                        <!-- JS ile doldurulacak -->
+                    </tbody>
+                </table>
+            </div>
+            <div id="table-empty" class="hidden py-16 text-center px-4">
+                <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                    <i data-lucide="inbox" class="w-6 h-6"></i>
+                </div>
+                <p class="text-sm font-semibold text-slate-700">Kayıt bulunamadı</p>
+                <p class="text-xs text-slate-500 mt-1">Arama kriterlerinizi temizleyin veya yeni bir kayıt ekleyin.</p>
+            </div>
+        </section>
+
+        <!-- 4. Kanban Görünümü -->
+        <section id="kanban-view" class="hidden">
+            <div id="kanban-board" class="flex gap-4 overflow-x-auto pb-4">
+                <!-- JS ile doldurulacak -->
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal: Yeni Kayıt Ekle / Düzenle & History -->
+    <div id="record-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <!-- Modal Başlık -->
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                <div>
+                    <h2 id="modal-title" class="text-base font-bold text-slate-900">Yeni Kayıt Ekle</h2>
+                    <p id="modal-subtitle" class="text-xs text-slate-500">Lead veya mevcut müşteri bilgilerini girin.</p>
+                </div>
+                <button onclick="closeModal()" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Modal İçerik (Sol: Form, Sağ: History) -->
+            <div class="flex-1 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-100">
+                <!-- Sol Sütun: Form -->
+                <form id="record-form" onsubmit="saveRecord(event)" class="lg:col-span-7 p-6 space-y-4">
+                    <input type="hidden" id="record-id">
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Ad Soyad *</label>
+                            <input type="text" id="field-name" required placeholder="Örn: Ahmet Yılmaz" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Şirket *</label>
+                            <input type="text" id="field-company" required placeholder="Örn: Atlas Teknoloji" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">E-posta</label>
+                            <input type="email" id="field-email" placeholder="ornek@sirket.com" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Telefon</label>
+                            <input type="tel" id="field-phone" placeholder="0532 000 00 00" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">İlgilendiği Ürün Kategorisi</label>
+                            <input list="category-datalist" id="field-category" placeholder="Seçin veya yazın..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
+                            <datalist id="category-datalist">
+                                <option value="Yazılım/SaaS">
+                                <option value="Danışmanlık">
+                                <option value="E-Ticaret">
+                                <option value="Donanım">
+                                <option value="Eğitim">
+                                <option value="Diğer">
+                            </datalist>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Değer (₺)</label>
+                            <input type="number" id="field-value" min="0" step="100" placeholder="50000" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Tür</label>
+                            <select id="field-type" onchange="syncStatusWithType()" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
+                                <option value="Lead">Lead (Aday)</option>
+                                <option value="Müşteri">Mevcut Müşteri</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Durum</label>
+                            <select id="field-status" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
+                                <option value="Yeni Lead">Yeni Lead</option>
+                                <option value="Görüşülüyor">Görüşülüyor</option>
+                                <option value="Teklif Verildi">Teklif Verildi</option>
+                                <option value="Mevcut Müşteri">Mevcut Müşteri</option>
+                                <option value="Kaybedildi">Kaybedildi</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Hatırlatıcı Bölümü -->
+                    <div class="p-3.5 bg-amber-50/60 border border-amber-200/70 rounded-xl space-y-3">
+                        <div class="flex items-center gap-1.5 text-xs font-bold text-amber-800">
+                            <i data-lucide="bell" class="w-3.5 h-3.5"></i>
+                            <span>Hatırlatıcı (Opsiyonel)</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-medium text-amber-900/70 mb-1">Tarih & Saat</label>
+                                <input type="datetime-local" id="field-reminder-date" class="w-full px-2.5 py-1.5 text-xs bg-white border border-amber-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-medium text-amber-900/70 mb-1">Hatırlatıcı Notu</label>
+                                <input type="text" id="field-reminder-note" placeholder="Örn: Teklif onayı sorulacak" class="w-full px-2.5 py-1.5 text-xs bg-white border border-amber-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Genel Notlar</label>
+                        <textarea id="field-notes" rows="2" placeholder="Müşteriyle yapılan görüşme detayları, sonraki adımlar..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 resize-none"></textarea>
+                    </div>
+
+                    <!-- Düzenleme Modunda Ekstra Aksiyonlar -->
+                    <div id="edit-actions" class="hidden pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100">
+                        <button type="button" onclick="deleteCurrentRecord()" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition-colors">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            Kaydı Sil
+                        </button>
+                        <button type="button" id="btn-convert-customer" onclick="convertToCustomer()" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/60 rounded-lg transition-colors">
+                            <i data-lucide="user-check" class="w-3.5 h-3.5"></i>
+                            Müşteriye Dönüştür
+                        </button>
+                    </div>
+
+                    <!-- Form Alt Butonları -->
+                    <div class="pt-2 flex items-center justify-end gap-2">
+                        <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-colors">
+                            İptal
+                        </button>
+                        <button type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-xl shadow-sm transition-colors">
+                            Kaydet
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Sağ Sütun: Geçmiş & Notlar (History Timeline) -->
+                <div class="lg:col-span-5 bg-slate-50/60 p-5 flex flex-col gap-4 max-h-[500px] lg:max-h-none">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+                            <i data-lucide="history" class="w-4 h-4 text-brand-600"></i>
+                            Geçmiş & Notlar
+                        </h3>
+                        <span id="history-count" class="text-[11px] font-semibold px-2 py-0.5 bg-slate-200/70 text-slate-600 rounded-full">0</span>
+                    </div>
+
+                    <!-- Manuel Not Ekleme (Sadece düzenleme modunda aktif) -->
+                    <div id="add-history-box" class="hidden space-y-2 bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
+                        <select id="history-type" class="w-full px-2.5 py-1.5 text-xs font-medium border border-slate-200 rounded-lg bg-slate-50 focus:outline-none focus:ring-2 focus:ring-brand-500/20">
+                            <option value="Telefon Görüşmesi">Telefon Görüşmesi</option>
+                            <option value="E-posta">E-posta</option>
+                            <option value="Toplantı">Toplantı</option>
+                            <option value="Genel Not">Genel Not</option>
+                        </select>
+                        <textarea id="history-text" rows="2" placeholder="Aktivite veya görüşme notu ekle..." class="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500/20 resize-none"></textarea>
+                        <button type="button" onclick="addManualHistory()" class="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-slate-800 hover:bg-slate-900 rounded-lg transition-colors">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                            Geçmişe Ekle
+                        </button>
+                    </div>
+
+                    <!-- Timeline Listesi -->
+                    <div id="history-timeline" class="flex-1 overflow-y-auto space-y-3 pr-1">
+                        <!-- JS ile doldurulacak -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: CSV İçe Aktar -->
+    <div id="import-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                <div>
+                    <h2 class="text-base font-bold text-slate-900">CSV İçe Aktar</h2>
+                    <p class="text-xs text-slate-500">Bilgisayarınızdan .csv dosyası yükleyerek toplu kayıt ekleyin.</p>
+                </div>
+                <button onclick="closeImportModal()" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-6 overflow-y-auto space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-brand-50/60 border border-brand-100 rounded-xl">
+                    <div class="text-xs text-brand-900">
+                        <p class="font-semibold">Örnek CSV Şablonu</p>
+                        <p class="text-brand-700/80 mt-0.5">Doğru sütun yapısı için örnek dosyayı indirip doldurabilirsiniz.</p>
+                    </div>
+                    <button type="button" onclick="downloadSampleCSV()" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-brand-700 bg-white border border-brand-200 rounded-lg hover:bg-brand-50 transition-colors shrink-0">
+                        <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                        Şablon İndir
+                    </button>
+                </div>
+
+                <label class="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-slate-300 rounded-xl cursor-pointer bg-slate-50 hover:bg-slate-100/80 hover:border-brand-400 transition-all">
+                    <div class="flex flex-col items-center justify-center pt-5 pb-6 text-center px-4">
+                        <i data-lucide="upload-cloud" class="w-8 h-8 text-slate-400 mb-2"></i>
+                        <p class="text-xs text-slate-600"><span class="font-semibold text-brand-600">Dosya seçmek için tıklayın</span> veya sürükleyip bırakın</p>
+                        <p class="text-[11px] text-slate-400 mt-1">Desteklenen format: .csv (Noktalı virgül veya virgül ayraçlı, UTF-8)</p>
+                    </div>
+                    <input id="csv-file-input" type="file" accept=".csv,text/csv" class="hidden" onchange="handleCSVFile(event)">
+                </label>
+
+                <!-- Önizleme Alanı -->
+                <div id="import-preview-container" class="hidden space-y-2">
+                    <div class="flex items-center justify-between">
+                        <h4 class="text-xs font-bold text-slate-700">Önizleme (<span id="import-preview-count">0</span> kayıt bulundu)</h4>
+                    </div>
+                    <div class="max-h-48 overflow-auto border border-slate-200 rounded-xl">
+                        <table class="w-full text-left text-xs border-collapse">
+                            <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold sticky top-0">
+                                <tr>
+                                    <th class="py-2 px-3">Ad Soyad</th>
+                                    <th class="py-2 px-3">Şirket</th>
+                                    <th class="py-2 px-3">Kategori</th>
+                                    <th class="py-2 px-3">Durum</th>
+                                </tr>
+                            </thead>
+                            <tbody id="import-preview-body" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="px-6 py-4 border-t border-slate-100 bg-slate-50/50 flex items-center justify-end gap-2">
+                <button type="button" onclick="closeImportModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-colors">
+                    İptal
+                </button>
+                <button type="button" id="btn-confirm-import" onclick="confirmCSVImport()" disabled class="px-5 py-2 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 disabled:opacity-40 disabled:cursor-not-allowed rounded-xl shadow-sm transition-colors">
+                    Listeye Ekle
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bildirim (Toast) -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-sm font-medium">
+            <i id="toast-icon" data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+            <span id="toast-message">İşlem başarılı.</span>
+        </div>
+    </div>
+
+    <script>
+        // --- SABİTLER & DEMO VERİLER ---
+        const STORAGE_KEY = 'lider_crm_records_v1';
+        const STATUSES = ['Yeni Lead', 'Görüşülüyor', 'Teklif Verildi', 'Mevcut Müşteri', 'Kaybedildi'];
+
+        const STATUS_STYLES = {
+            'Yeni Lead':       { badge: 'bg-sky-50 text-sky-700 border-sky-200', dot: 'bg-sky-500', colBorder: 'border-t-sky-500' },
+            'Görüşülüyor':     { badge: 'bg-amber-50 text-amber-700 border-amber-200', dot: 'bg-amber-500', colBorder: 'border-t-amber-500' },
+            'Teklif Verildi':  { badge: 'bg-indigo-50 text-indigo-700 border-indigo-200', dot: 'bg-indigo-500', colBorder: 'border-t-indigo-500' },
+            'Mevcut Müşteri':  { badge: 'bg-emerald-50 text-emerald-700 border-emerald-200', dot: 'bg-emerald-500', colBorder: 'border-t-emerald-500' },
+            'Kaybedildi':      { badge: 'bg-slate-100 text-slate-600 border-slate-200', dot: 'bg-slate-400', colBorder: 'border-t-slate-400' }
+        };
+
+        const DEFAULT_CATEGORIES = ['Yazılım/SaaS', 'Danışmanlık', 'E-Ticaret', 'Donanım', 'Eğitim', 'Diğer'];
+
+        const DEMO_DATA = [
+            {
+                id: 'rec-1',
+                name: 'Ahmet Yılmaz',
+                company: 'Atlas Teknoloji A.Ş.',
+                email: 'ahmet.yilmaz@atlastek.com',
+                phone: '0532 410 22 33',
+                type: 'Lead',
+                status: 'Teklif Verildi',
+                category: 'Yazılım/SaaS',
+                value: 145000,
+                reminderDate: '2026-12-21T14:30',
+                reminderNote: 'Yıllık teklif onay görüşmesi yapılacak',
+                notes: 'Kurumsal lisans paketi için yıllık teklif iletildi. Cuma günü onay toplantısı yapılacak.',
+                updatedAt: '2026-12-20',
+                history: [
+                    { date: '2026-12-20T15:10', type: 'E-posta', text: 'Kurumsal lisans teklif PDF dosyası iletildi.' },
+                    { date: '2026-12-18T11:00', type: 'Toplantı', text: 'İhtiyaç analizi toplantısı tamamlandı.' },
+                    { date: '2026-12-15T09:30', type: 'Sistem', text: 'Kayıt oluşturuldu (Yeni Lead).' }
+                ]
+            },
+            {
+                id: 'rec-2',
+                name: 'Zeynep Kaya',
+                company: 'Mavi Lojistik',
+                email: 'zeynep@mavilojistik.com.tr',
+                phone: '0533 882 14 55',
+                type: 'Müşteri',
+                status: 'Mevcut Müşteri',
+                category: 'Danışmanlık',
+                value: 280000,
+                reminderDate: '2026-12-28T10:00',
+                reminderNote: 'Q1 2027 ek modül satışı için aranacak',
+                notes: 'Aktif müşteri. Q1 2027 için ek modül satışı potansiyeli var.',
+                updatedAt: '2026-12-19',
+                history: [
+                    { date: '2026-12-19T14:20', type: 'Sistem', text: 'Mevcut Müşteri olarak dönüştürüldü.' },
+                    { date: '2026-12-12T16:45', type: 'Telefon Görüşmesi', text: 'Sözleşme şartları üzerinde mutabık kalındı.' }
+                ]
+            },
+            {
+                id: 'rec-3',
+                name: 'Caner Demir',
+                company: 'Vega Mimarlık',
+                email: 'caner@vegamimarlik.com',
+                phone: '0544 301 99 88',
+                type: 'Lead',
+                status: 'Görüşülüyor',
+                category: 'Donanım',
+                value: 65000,
+                reminderDate: '2026-12-19T11:00',
+                reminderNote: 'Bütçe onayı için geri dönüş bekleniyor',
+                notes: 'İlk demo sunumu olumlu geçti. Finans departmanı bütçe onayı bekliyor.',
+                updatedAt: '2026-12-20',
+                history: [
+                    { date: '2026-12-20T10:15', type: 'Telefon Görüşmesi', text: 'Finans departmanının haftaya dönüş yapacağı iletildi.' },
+                    { date: '2026-12-17T13:30', type: 'Sistem', text: 'Durum "Yeni Lead" -> "Görüşülüyor" olarak güncellendi.' }
+                ]
+            },
+            {
+                id: 'rec-4',
+                name: 'Elif Şahin',
+                company: 'Kuzey E-Ticaret',
+                email: 'elif.sahin@kuzeyeticaret.com',
+                phone: '0505 712 44 10',
+                type: 'Lead',
+                status: 'Yeni Lead',
+                category: 'E-Ticaret',
+                value: 92000,
+                reminderDate: '2026-12-21T16:00',
+                reminderNote: 'İlk tanışma ve entegrasyon araması',
+                notes: 'Web sitesi iletişim formundan ulaştı. Entegrasyon detayları sorulacak.',
+                updatedAt: '2026-12-21',
+                history: [
+                    { date: '2026-12-21T08:40', type: 'Sistem', text: 'Web formu üzerinden yeni lead olarak eklendi.' }
+                ]
+            },
+            {
+                id: 'rec-5',
+                name: 'Murat Öztürk',
+                company: 'Pera Gıda Ltd.',
+                email: 'murat@peragida.com',
+                phone: '0535 619 02 74',
+                type: 'Müşteri',
+                status: 'Mevcut Müşteri',
+                category: 'Eğitim',
+                value: 190000,
+                reminderDate: '',
+                reminderNote: '',
+                notes: '2 yıldır düzenli çalışan müşteri. Memnuniyet seviyesi çok yüksek.',
+                updatedAt: '2026-12-15',
+                history: [
+                    { date: '2026-12-15T11:20', type: 'Genel Not', text: 'Yıllık memnuniyet anketi 5/5 tamamlandı.' }
+                ]
+            }
+        ];
+
+        // --- UYGULAMA DURUMU (STATE) ---
+        let records = [];
+        let currentFilter = 'Tümü';
+        let currentCategoryFilter = 'Tümü';
+        let onlyReminders = false;
+        let searchQuery = '';
+        let currentView = 'table'; // 'table' | 'kanban'
+        let draggedRecordId = null;
+        let pendingImportRecords = [];
+
+        // --- BAŞLATMA & YARDIMCI FONKSİYONLAR ---
+        function init() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    records = JSON.parse(saved);
+                } else {
+                    records = JSON.parse(JSON.stringify(DEMO_DATA));
+                    persistRecords();
+                }
+            } catch (e) {
+                console.error('Veri yükleme hatası:', e);
+                records = JSON.parse(JSON.stringify(DEMO_DATA));
+            }
+            switchView('table');
+        }
+
+        function persistRecords() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+            } catch (e) {
+                console.error('Veri kaydetme hatası:', e);
+            }
+        }
+
+        function formatCurrency(val) {
+            return new Intl.NumberFormat('tr-TR', {
+                style: 'currency',
+                currency: 'TRY',
+                maximumFractionDigits: 0
+            }).format(Number(val) || 0);
+        }
+
+        function getInitials(name) {
+            if (!name) return '?';
+            return name
+                .trim()
+                .split(/\s+/)
+                .slice(0, 2)
+                .map(part => part[0].toUpperCase())
+                .join('');
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function copyShareLink() {
+            const url = window.location.href;
+            const tempInput = document.createElement('input');
+            tempInput.value = url;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            try {
+                document.execCommand('copy');
+                showToast('Paylaşım linki panoya kopyalandı.', 'share-2');
+            } catch (e) {
+                showToast('Link kopyalanamadı.', 'alert-circle');
+            }
+            document.body.removeChild(tempInput);
+        }
+
+        function deleteCurrentRecord() {
+            const id = document.getElementById('record-id').value;
+            if (!id) return;
+            records = records.filter(r => r.id !== id);
+            persistRecords();
+            closeModal();
+            renderAll();
+            showToast('Kayıt silindi.', 'trash-2');
+        }
+
+        function resetDemoData() {
+            records = JSON.parse(JSON.stringify(DEMO_DATA));
+            persistRecords();
+            currentFilter = 'Tümü';
+            currentCategoryFilter = 'Tümü';
+            onlyReminders = false;
+            searchQuery = '';
+            document.getElementById('search-input').value = '';
+            renderAll();
+            showToast('Örnek veriler başarıyla yüklendi.', 'refresh-cw');
+        }
+        function getReminderStatus(dateStr) {
+            if (!dateStr) return null;
+            const target = new Date(dateStr);
+            if (isNaN(target.getTime())) return null;
+            const now = new Date();
+            const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const todayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+
+            const formatted = target.toLocaleDateString('tr-TR', { day: '2-digit', month: 'short' }) + ' ' +
+                              target.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+
+            if (target < todayStart) {
+                return { level: 'overdue', label: formatted, cls: 'bg-rose-50 text-rose-700 border-rose-200' };
+            } else if (target <= todayEnd) {
+                return { level: 'today', label: 'Bugün ' + target.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }), cls: 'bg-amber-50 text-amber-700 border-amber-200' };
+            }
+            return { level: 'upcoming', label: formatted, cls: 'bg-sky-50 text-sky-700 border-sky-200' };
+        }
+
+        function formatHistoryDate(isoStr) {
+            if (!isoStr) return '';
+            const d = new Date(isoStr);
+            if (isNaN(d.getTime())) return isoStr;
+            return d.toLocaleDateString('tr-TR', { day: '2-digit', month: 'short', year: 'numeric' }) + ' • ' +
+                   d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function getFilteredRecords() {
+            return records.filter(rec => {
+                const matchesFilter = currentFilter === 'Tümü' || rec.status === currentFilter;
+                const matchesCategory = currentCategoryFilter === 'Tümü' || (rec.category || 'Diğer') === currentCategoryFilter;
+                let matchesReminder = true;
+                if (onlyReminders) {
+                    const rs = getReminderStatus(rec.reminderDate);
+                    matchesReminder = rs && (rs.level === 'overdue' || rs.level === 'today');
+                }
+                const q = searchQuery.toLowerCase().trim();
+                const matchesSearch = !q ||
+                    rec.name.toLowerCase().includes(q) ||
+                    rec.company.toLowerCase().includes(q) ||
+                    (rec.category && rec.category.toLowerCase().includes(q)) ||
+                    (rec.email && rec.email.toLowerCase().includes(q)) ||
+                    (rec.phone && rec.phone.toLowerCase().includes(q));
+                return matchesFilter && matchesCategory && matchesReminder && matchesSearch;
+            });
+        }
+
+        // --- RENDER FONKSİYONLARI ---
+        function renderAll() {
+            renderKPIs();
+            renderCategoryFilterOptions();
+            renderFilterTabs();
+            updateReminderFilterUI();
+            if (currentView === 'table') {
+                renderTable();
+            } else {
+                renderKanban();
+            }
+            lucide.createIcons();
+        }
+
+        function renderCategoryFilterOptions() {
+            const select = document.getElementById('category-filter');
+            const unique = new Set([...DEFAULT_CATEGORIES]);
+            records.forEach(r => { if (r.category) unique.add(r.category); });
+            const opts = ['Tümü', ...Array.from(unique)];
+            select.innerHTML = opts.map(c => `
+                <option value="${escapeHtml(c)}" ${currentCategoryFilter === c ? 'selected' : ''}>
+                    ${c === 'Tümü' ? 'Tüm Kategoriler' : escapeHtml(c)}
+                </option>
+            `).join('');
+        }
+
+        function updateReminderFilterUI() {
+            const dueCount = records.filter(r => {
+                const rs = getReminderStatus(r.reminderDate);
+                return rs && (rs.level === 'overdue' || rs.level === 'today');
+            }).length;
+
+            const btn = document.getElementById('btn-filter-reminders');
+            const badge = document.getElementById('reminder-filter-badge');
+            if (dueCount > 0) {
+                badge.textContent = dueCount;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+
+            if (onlyReminders) {
+                btn.className = 'inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-amber-400 bg-amber-50 text-amber-800 transition-all whitespace-nowrap';
+            } else {
+                btn.className = 'inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-amber-50 hover:text-amber-700 hover:border-amber-200 transition-all whitespace-nowrap';
+            }
+        }
+
+        function renderKPIs() {
+            const totalLeads = records.filter(r => r.type === 'Lead' && r.status !== 'Mevcut Müşteri').length;
+            const activeCustomers = records.filter(r => r.status === 'Mevcut Müşteri' || r.type === 'Müşteri').length;
+            const pipelineValue = records
+                .filter(r => r.status !== 'Kaybedildi')
+                .reduce((sum, r) => sum + (Number(r.value) || 0), 0);
+            
+            const dueReminders = records.filter(r => {
+                const rs = getReminderStatus(r.reminderDate);
+                return rs && (rs.level === 'overdue' || rs.level === 'today');
+            }).length;
+
+            const kpis = [
+                {
+                    label: 'Toplam Aktif Lead',
+                    value: totalLeads,
+                    icon: 'users',
+                    color: 'text-sky-600 bg-sky-50',
+                    sub: 'Potansiyel fırsatlar'
+                },
+                {
+                    label: 'Aktif Müşteriler',
+                    value: activeCustomers,
+                    icon: 'user-check',
+                    color: 'text-emerald-600 bg-emerald-50',
+                    sub: 'Kazanılmış hesaplar'
+                },
+                {
+                    label: 'Potansiyel Değer / Ciro',
+                    value: formatCurrency(pipelineValue),
+                    icon: 'wallet',
+                    color: 'text-brand-600 bg-brand-50',
+                    sub: 'Kaybedilenler hariç'
+                },
+                {
+                    label: 'Bugün / Gecikmiş Hatırlatıcı',
+                    value: dueReminders,
+                    icon: 'bell-ring',
+                    color: dueReminders > 0 ? 'text-rose-600 bg-rose-50' : 'text-amber-600 bg-amber-50',
+                    sub: dueReminders > 0 ? 'Aksiyon bekleyen kayıtlar' : 'Tüm takipler güncel'
+                }
+            ];
+
+            document.getElementById('kpi-container').innerHTML = kpis.map(k => `
+                <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex items-start justify-between hover:border-slate-300 transition-colors">
+                    <div>
+                        <p class="text-xs font-medium text-slate-500">${k.label}</p>
+                        <p class="text-2xl font-bold text-slate-900 mt-1 tracking-tight">${k.value}</p>
+                        <p class="text-[11px] text-slate-400 mt-1">${k.sub}</p>
+                    </div>
+                    <div class="w-10 h-10 rounded-xl ${k.color} flex items-center justify-center shrink-0">
+                        <i data-lucide="${k.icon}" class="w-5 h-5"></i>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function renderFilterTabs() {
+            const tabs = ['Tümü', ...STATUSES];
+            document.getElementById('filter-tabs').innerHTML = tabs.map(tab => {
+                const count = tab === 'Tümü'
+                    ? records.length
+                    : records.filter(r => r.status === tab).length;
+                const isActive = currentFilter === tab;
+                return `
+                    <button onclick="setFilter('${tab}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all ${
+                        isActive
+                            ? 'bg-slate-900 text-white shadow-sm'
+                            : 'bg-slate-50 text-slate-600 hover:bg-slate-100 border border-slate-200/70'
+                    }">
+                        ${tab}
+                        <span class="px-1.5 py-0.5 rounded-md text-[10px] ${isActive ? 'bg-white/20 text-white' : 'bg-slate-200/70 text-slate-600'}">${count}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function renderTable() {
+            const filtered = getFilteredRecords();
+            const tbody = document.getElementById('table-body');
+            const emptyState = document.getElementById('table-empty');
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            tbody.innerHTML = filtered.map(rec => {
+                const st = STATUS_STYLES[rec.status] || STATUS_STYLES['Yeni Lead'];
+                const isCustomer = rec.type === 'Müşteri' || rec.status === 'Mevcut Müşteri';
+                const rem = getReminderStatus(rec.reminderDate);
+                return `
+                    <tr onclick="openEditModal('${rec.id}')" class="hover:bg-slate-50/90 cursor-pointer transition-colors group">
+                        <td class="py-3.5 px-5">
+                            <div class="flex items-center gap-3">
+                                <div class="w-9 h-9 rounded-full ${isCustomer ? 'bg-emerald-100 text-emerald-700' : 'bg-brand-100 text-brand-700'} font-bold text-xs flex items-center justify-center shrink-0">
+                                    ${getInitials(rec.name)}
+                                </div>
+                                <div>
+                                    <div class="font-semibold text-slate-900 group-hover:text-brand-600 transition-colors">${escapeHtml(rec.name)}</div>
+                                    <div class="text-xs text-slate-500">${escapeHtml(rec.company)}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="py-3.5 px-4">
+                            <span class="inline-flex items-center text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200/70">
+                                ${escapeHtml(rec.category || 'Diğer')}
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-4">
+                            <span class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full border ${st.badge}">
+                                <span class="w-1.5 h-1.5 rounded-full ${st.dot}"></span>
+                                ${rec.status}
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-4">
+                            ${rem ? `
+                                <span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full border ${rem.cls}" title="${escapeHtml(rec.reminderNote || '')}">
+                                    <i data-lucide="bell" class="w-3 h-3"></i>
+                                    ${rem.label}
+                                </span>
+                            ` : '<span class="text-xs text-slate-300">—</span>'}
+                        </td>
+                        <td class="py-3.5 px-4 font-semibold text-slate-800 whitespace-nowrap">
+                            ${formatCurrency(rec.value)}
+                        </td>
+                        <td class="py-3.5 px-4 hidden md:table-cell">
+                            <div class="text-xs text-slate-600">${escapeHtml(rec.email || '-')}</div>
+                            <div class="text-[11px] text-slate-400">${escapeHtml(rec.phone || '')}</div>
+                        </td>
+                        <td class="py-3.5 px-5 text-right">
+                            <button onclick="event.stopPropagation(); openEditModal('${rec.id}')" class="p-1.5 text-slate-400 hover:text-brand-600 hover:bg-brand-50 rounded-lg transition-colors" title="Düzenle & Geçmiş">
+                                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderKanban() {
+            const filtered = getFilteredRecords();
+            const board = document.getElementById('kanban-board');
+
+            board.innerHTML = STATUSES.map(status => {
+                const st = STATUS_STYLES[status] || STATUS_STYLES['Yeni Lead'];
+                const colRecords = filtered.filter(r => r.status === status);
+                return `
+                    <div 
+                        class="flex-1 min-w-[270px] bg-slate-100/70 rounded-2xl border border-slate-200 border-t-4 ${st.colBorder} flex flex-col kanban-col transition-colors"
+                        ondragover="handleDragOver(event)"
+                        ondragleave="handleDragLeave(event)"
+                        ondrop="handleDrop(event, '${status}')"
+                    >
+                        <div class="p-3.5 flex items-center justify-between border-b border-slate-200/70">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2 h-2 rounded-full ${st.dot}"></span>
+                                <h3 class="text-xs font-bold text-slate-800">${status}</h3>
+                            </div>
+                            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white text-slate-600 border border-slate-200">${colRecords.length}</span>
+                        </div>
+                        <div class="p-3 space-y-2.5 flex-1">
+                            ${colRecords.length === 0 ? `
+                                <div class="text-center py-8 text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
+                                    Bu aşamada kayıt yok
+                                </div>
+                            ` : colRecords.map(rec => {
+                                const rem = getReminderStatus(rec.reminderDate);
+                                return `
+                                <div 
+                                    draggable="true"
+                                    ondragstart="handleDragStart(event, '${rec.id}')"
+                                    ondragend="handleDragEnd(event)"
+                                    onclick="openEditModal('${rec.id}')"
+                                    class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm hover:shadow-md hover:border-brand-300 cursor-grab active:cursor-grabbing transition-all space-y-2"
+                                >
+                                    <div class="flex items-start justify-between gap-2">
+                                        <div>
+                                            <div class="text-sm font-semibold text-slate-900 leading-snug">${escapeHtml(rec.name)}</div>
+                                            <div class="text-xs text-slate-500">${escapeHtml(rec.company)}</div>
+                                        </div>
+                                        <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0 ${rec.type === 'Müşteri' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}">
+                                            ${rec.type === 'Müşteri' ? 'Müşteri' : 'Lead'}
+                                        </span>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200/60">
+                                            ${escapeHtml(rec.category || 'Diğer')}
+                                        </span>
+                                        ${rem ? `
+                                            <span class="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded border ${rem.cls}" title="${escapeHtml(rec.reminderNote || '')}">
+                                                <i data-lucide="bell" class="w-2.5 h-2.5"></i>
+                                                ${rem.label}
+                                            </span>
+                                        ` : ''}
+                                    </div>
+                                    <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+                                        <span class="text-xs font-bold text-slate-800">${formatCurrency(rec.value)}</span>
+                                        <span class="text-[10px] text-slate-400 flex items-center gap-1">
+                                            <i data-lucide="history" class="w-3 h-3"></i>
+                                            ${(rec.history || []).length}
+                                        </span>
+                                    </div>
+                                </div>
+                            `;
+                            }).join('')}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // --- ETKİLEŞİMLER ---
+        function setFilter(status) {
+            currentFilter = status;
+            renderAll();
+        }
+
+        function handleCategoryFilter(cat) {
+            currentCategoryFilter = cat;
+            renderAll();
+        }
+
+        function toggleReminderFilter() {
+            onlyReminders = !onlyReminders;
+            renderAll();
+        }
+
+        function handleSearch(val) {
+            searchQuery = val;
+            renderAll();
+        }
+
+        function switchView(view) {
+            currentView = view;
+            const tableEl = document.getElementById('table-view');
+            const kanbanEl = document.getElementById('kanban-view');
+            const btnTable = document.getElementById('btn-view-table');
+            const btnKanban = document.getElementById('btn-view-kanban');
+
+            if (view === 'table') {
+                tableEl.classList.remove('hidden');
+                kanbanEl.classList.add('hidden');
+                btnTable.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-sm transition-all';
+                btnKanban.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-900 transition-all';
+            } else {
+                tableEl.classList.add('hidden');
+                kanbanEl.classList.remove('hidden');
+                btnKanban.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-sm transition-all';
+                btnTable.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-900 transition-all';
+            }
+            renderAll();
+        }
+
+        // --- SÜRÜKLE-BIRAK (KANBAN) ---
+        function handleDragStart(e, id) {
+            draggedRecordId = id;
+            e.dataTransfer.setData('text/plain', id);
+            setTimeout(() => e.target.classList.add('dragging'), 0);
+        }
+
+        function handleDragEnd(e) {
+            e.target.classList.remove('dragging');
+            draggedRecordId = null;
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            e.currentTarget.classList.add('drag-over');
+        }
+
+        function handleDragLeave(e) {
+            e.currentTarget.classList.remove('drag-over');
+        }
+
+        function handleDrop(e, newStatus) {
+            e.preventDefault();
+            e.currentTarget.classList.remove('drag-over');
+            const id = e.dataTransfer.getData('text/plain') || draggedRecordId;
+            if (!id) return;
+
+            const rec = records.find(r => r.id === id);
+            if (rec && rec.status !== newStatus) {
+                const oldStatus = rec.status;
+                rec.status = newStatus;
+                if (newStatus === 'Mevcut Müşteri') {
+                    rec.type = 'Müşteri';
+                }
+                rec.updatedAt = new Date().toISOString().split('T')[0];
+                if (!rec.history) rec.history = [];
+                rec.history.unshift({
+                    date: new Date().toISOString(),
+                    type: 'Sistem',
+                    text: `Durum "${oldStatus}" → "${newStatus}" olarak güncellendi.`
+                });
+                persistRecords();
+                renderAll();
+                showToast(`Durum "${newStatus}" olarak güncellendi.`);
+            }
+        }
+
+        // --- MODAL İŞLEMLERİ ---
+        function openAddModal() {
+            document.getElementById('record-form').reset();
+            document.getElementById('record-id').value = '';
+            document.getElementById('field-category').value = 'Yazılım/SaaS';
+            document.getElementById('modal-title').textContent = 'Yeni Kayıt Ekle';
+            document.getElementById('modal-subtitle').textContent = 'Potansiyel lead veya mevcut müşteri bilgilerini girin.';
+            document.getElementById('edit-actions').classList.add('hidden');
+            document.getElementById('add-history-box').classList.add('hidden');
+            renderHistoryTimeline([]);
+            showModal();
+            lucide.createIcons();
+        }
+
+        function openEditModal(id) {
+            const rec = records.find(r => r.id === id);
+            if (!rec) return;
+
+            document.getElementById('record-id').value = rec.id;
+            document.getElementById('field-name').value = rec.name;
+            document.getElementById('field-company').value = rec.company;
+            document.getElementById('field-email').value = rec.email || '';
+            document.getElementById('field-phone').value = rec.phone || '';
+            document.getElementById('field-category').value = rec.category || '';
+            document.getElementById('field-type').value = rec.type;
+            document.getElementById('field-status').value = rec.status;
+            document.getElementById('field-value').value = rec.value || '';
+            document.getElementById('field-reminder-date').value = rec.reminderDate || '';
+            document.getElementById('field-reminder-note').value = rec.reminderNote || '';
+            document.getElementById('field-notes').value = rec.notes || '';
+
+            document.getElementById('modal-title').textContent = 'Kaydı Düzenle';
+            document.getElementById('modal-subtitle').textContent = `${rec.company} — Son güncelleme: ${rec.updatedAt || 'Bugün'}`;
+            
+            const editActions = document.getElementById('edit-actions');
+            const btnConvert = document.getElementById('btn-convert-customer');
+            editActions.classList.remove('hidden');
+            document.getElementById('add-history-box').classList.remove('hidden');
+
+            if (rec.status === 'Mevcut Müşteri') {
+                btnConvert.classList.add('hidden');
+            } else {
+                btnConvert.classList.remove('hidden');
+            }
+
+            renderHistoryTimeline(rec.history || []);
+            showModal();
+            lucide.createIcons();
+        }
+
+        function renderHistoryTimeline(historyList) {
+            const container = document.getElementById('history-timeline');
+            document.getElementById('history-count').textContent = historyList.length;
+
+            if (!historyList || historyList.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 text-xs text-slate-400">
+                        Henüz aktivite geçmişi yok.
+                    </div>
+                `;
+                return;
+            }
+
+            const iconMap = {
+                'Telefon Görüşmesi': { icon: 'phone-call', color: 'bg-sky-100 text-sky-600' },
+                'E-posta': { icon: 'mail', color: 'bg-indigo-100 text-indigo-600' },
+                'Toplantı': { icon: 'calendar', color: 'bg-amber-100 text-amber-600' },
+                'Sistem': { icon: 'settings-2', color: 'bg-slate-200 text-slate-600' },
+                'Genel Not': { icon: 'file-text', color: 'bg-emerald-100 text-emerald-600' }
+            };
+
+            container.innerHTML = historyList.map(item => {
+                const style = iconMap[item.type] || iconMap['Genel Not'];
+                return `
+                    <div class="flex gap-3">
+                        <div class="w-7 h-7 rounded-full ${style.color} flex items-center justify-center shrink-0 mt-0.5">
+                            <i data-lucide="${style.icon}" class="w-3.5 h-3.5"></i>
+                        </div>
+                        <div class="flex-1 bg-white p-2.5 rounded-xl border border-slate-200/80 shadow-sm">
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <span class="text-[11px] font-bold text-slate-800">${escapeHtml(item.type)}</span>
+                                <span class="text-[10px] text-slate-400">${formatHistoryDate(item.date)}</span>
+                            </div>
+                            <p class="text-xs text-slate-600 leading-relaxed">${escapeHtml(item.text)}</p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function addManualHistory() {
+            const id = document.getElementById('record-id').value;
+            const rec = records.find(r => r.id === id);
+            if (!rec) return;
+
+            const type = document.getElementById('history-type').value;
+            const textEl = document.getElementById('history-text');
+            const text = textEl.value.trim();
+            if (!text) return;
+
+            if (!rec.history) rec.history = [];
+            rec.history.unshift({
+                date: new Date().toISOString(),
+                type,
+                text
+            });
+            rec.updatedAt = new Date().toISOString().split('T')[0];
+            textEl.value = '';
+            persistRecords();
+            renderHistoryTimeline(rec.history);
+            lucide.createIcons();
+            showToast('Aktivite notu geçmişe eklendi.');
+        }
+
+        function showModal() {
+            const modal = document.getElementById('record-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('record-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function syncStatusWithType() {
+            const type = document.getElementById('field-type').value;
+            const statusSelect = document.getElementById('field-status');
+            if (type === 'Müşteri') {
+                statusSelect.value = 'Mevcut Müşteri';
+            } else if (statusSelect.value === 'Mevcut Müşteri') {
+                statusSelect.value = 'Yeni Lead';
+            }
+        }
+
+        function saveRecord(e) {
+            e.preventDefault();
+            const id = document.getElementById('record-id').value;
+            const today = new Date().toISOString().split('T')[0];
+            const nowIso = new Date().toISOString();
+
+            const data = {
+                name: document.getElementById('field-name').value.trim(),
+                company: document.getElementById('field-company').value.trim(),
+                email: document.getElementById('field-email').value.trim(),
+                phone: document.getElementById('field-phone').value.trim(),
+                category: document.getElementById('field-category').value.trim() || 'Diğer',
+                type: document.getElementById('field-type').value,
+                status: document.getElementById('field-status').value,
+                value: Number(document.getElementById('field-value').value) || 0,
+                reminderDate: document.getElementById('field-reminder-date').value,
+                reminderNote: document.getElementById('field-reminder-note').value.trim(),
+                notes: document.getElementById('field-notes').value.trim(),
+                updatedAt: today
+            };
+
+            if (id) {
+                const idx = records.findIndex(r => r.id === id);
+                if (idx !== -1) {
+                    const old = records[idx];
+                    const hist = old.history ? [...old.history] : [];
+                    if (old.status !== data.status) {
+                        hist.unshift({ date: nowIso, type: 'Sistem', text: `Durum "${old.status}" → "${data.status}" olarak güncellendi.` });
+                    }
+                    if (old.reminderDate !== data.reminderDate) {
+                        hist.unshift({
+                            date: nowIso,
+                            type: 'Sistem',
+                            text: data.reminderDate ? `Hatırlatıcı ayarlandı: ${formatHistoryDate(data.reminderDate)}` : 'Hatırlatıcı kaldırıldı.'
+                        });
+                    }
+                    records[idx] = { ...old, ...data, history: hist };
+                    showToast('Kayıt başarıyla güncellendi.');
+                }
+            } else {
+                const hist = [{ date: nowIso, type: 'Sistem', text: `Kayıt oluşturuldu (${data.status}).` }];
+                if (data.reminderDate) {
+                    hist.unshift({ date: nowIso, type: 'Sistem', text: `Hatırlatıcı eklendi: ${formatHistoryDate(data.reminderDate)}` });
+                }
+                const newRec = { id: 'rec-' + Date.now(), ...data, history: hist };
+                records.unshift(newRec);
+                showToast('Yeni kayıt eklendi.');
+            }
+
+            persistRecords();
+            closeModal();
+            renderAll();
+        }
+
+        function convertToCustomer() {
+            const id = document.getElementById('record-id').value;
+            const rec = records.find(r => r.id === id);
+            if (!rec) return;
+
+            rec.type = 'Müşteri';
+            rec.status = 'Mevcut Müşteri';
+            rec.updatedAt = new Date().toISOString().split('T')[0];
+            if (!rec.history) rec.history = [];
+            rec.history.unshift({
+                date: new Date().toISOString(),
+                type: 'Sistem',
+                text: 'Kayıt tek tıkla "Mevcut Müşteri" olarak dönüştürüldü.'
+            });
+
+            persistRecords();
+            closeModal();
+            renderAll();
+            showToast(`${rec.name} başarıyla "Mevcut Müşteri" olarak dönüştürüldü!`, 'user-check');
+        }
+        // --- CSV İÇE AKTARMA (IMPORT) ---
+        function openImportModal() {
+            pendingImportRecords = [];
+            document.getElementById('csv-file-input').value = '';
+            document.getElementById('import-preview-container').classList.add('hidden');
+            document.getElementById('btn-confirm-import').disabled = true;
+            const modal = document.getElementById('import-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function closeImportModal() {
+            const modal = document.getElementById('import-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function downloadSampleCSV() {
+            const headers = ['Ad Soyad', 'Şirket', 'E-posta', 'Telefon', 'Tür', 'Durum', 'Kategori', 'Tahmini Değer (TL)', 'Hatırlatıcı Tarihi', 'Hatırlatıcı Notu', 'Notlar'];
+            const sampleRows = [
+                ['Deniz Aksoy', 'Aksoy Yazılım', 'deniz@aksoy.com', '0532 111 22 33', 'Lead', 'Yeni Lead', 'Yazılım/SaaS', '75000', '2026-12-25T10:00', 'İlk demo araması', 'Web formundan geldi'],
+                ['Ece Yıldız', 'Yıldız Mimarlık', 'ece@yildizmimarlik.com', '0533 444 55 66', 'Müşteri', 'Mevcut Müşteri', 'Danışmanlık', '120000', '', '', 'Referans ile ulaşıldı']
+            ];
+            const csv = '\uFEFF' + [headers.join(';'), ...sampleRows.map(r => r.map(v => `"${v}"`).join(';'))].join('\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'LiderCRM_Ornek_Sablon.csv';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        function parseCSVLine(line, delimiter) {
+            const result = [];
+            let current = '';
+            let inQuotes = false;
+            for (let i = 0; i < line.length; i++) {
+                const ch = line[i];
+                if (ch === '"') {
+                    if (inQuotes && line[i + 1] === '"') { current += '"'; i++; }
+                    else { inQuotes = !inQuotes; }
+                } else if (ch === delimiter && !inQuotes) {
+                    result.push(current.trim());
+                    current = '';
+                } else {
+                    current += ch;
+                }
+            }
+            result.push(current.trim());
+            return result;
+        }
+
+        function handleCSVFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const text = e.target.result.replace(/^\uFEFF/, '');
+                const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+                if (lines.length < 2) {
+                    showToast('CSV dosyasında veri bulunamadı.', 'alert-circle');
+                    return;
+                }
+                const delimiter = lines[0].includes(';') ? ';' : ',';
+                const parsed = [];
+                const today = new Date().toISOString().split('T')[0];
+                const nowIso = new Date().toISOString();
+
+                for (let i = 1; i < lines.length; i++) {
+                    const cols = parseCSVLine(lines[i], delimiter);
+                    if (!cols[0] && !cols[1]) continue;
+                    const statusVal = STATUSES.includes(cols[5]) ? cols[5] : 'Yeni Lead';
+                    parsed.push({
+                        id: 'imp-' + Date.now() + '-' + i,
+                        name: cols[0] || 'İsimsiz',
+                        company: cols[1] || 'Belirtilmedi',
+                        email: cols[2] || '',
+                        phone: cols[3] || '',
+                        type: cols[4] === 'Müşteri' || statusVal === 'Mevcut Müşteri' ? 'Müşteri' : 'Lead',
+                        status: statusVal,
+                        category: cols[6] || 'Diğer',
+                        value: Number((cols[7] || '0').replace(/[^0-9.-]+/g, '')) || 0,
+                        reminderDate: cols[8] || '',
+                        reminderNote: cols[9] || '',
+                        notes: cols[10] || '',
+                        updatedAt: today,
+                        history: [{ date: nowIso, type: 'Sistem', text: 'CSV dosyası üzerinden içe aktarıldı.' }]
+                    });
+                }
+
+                pendingImportRecords = parsed;
+                const tbody = document.getElementById('import-preview-body');
+                document.getElementById('import-preview-count').textContent = parsed.length;
+                tbody.innerHTML = parsed.slice(0, 10).map(r => `
+                    <tr>
+                        <td class="py-2 px-3 font-medium text-slate-800">${escapeHtml(r.name)}</td>
+                        <td class="py-2 px-3 text-slate-600">${escapeHtml(r.company)}</td>
+                        <td class="py-2 px-3 text-slate-600">${escapeHtml(r.category)}</td>
+                        <td class="py-2 px-3 text-slate-600">${escapeHtml(r.status)}</td>
+                    </tr>
+                `).join('');
+
+                document.getElementById('import-preview-container').classList.remove('hidden');
+                document.getElementById('btn-confirm-import').disabled = parsed.length === 0;
+            };
+            reader.readAsText(file, 'UTF-8');
+        }
+
+        function confirmCSVImport() {
+            if (pendingImportRecords.length === 0) return;
+            records = [...pendingImportRecords, ...records];
+            persistRecords();
+            closeImportModal();
+            renderAll();
+            showToast(`${pendingImportRecords.length} kayıt başarıyla içe aktarıldı!`, 'upload');
+            pendingImportRecords = [];
+        }
+
+        function exportToCSV() {
+            if (records.length === 0) {
+                showToast('Dışa aktarılacak kayıt yok.', 'alert-circle');
+                return;
+            }
+            const headers = ['Ad Soyad', 'Şirket', 'E-posta', 'Telefon', 'Tür', 'Durum', 'Kategori', 'Tahmini Değer (TL)', 'Hatırlatıcı Tarihi', 'Hatırlatıcı Notu', 'Notlar', 'Güncelleme Tarihi'];
+            const rows = records.map(r => [
+                `"${(r.name || '').replace(/"/g, '""')}"`,
+                `"${(r.company || '').replace(/"/g, '""')}"`,
+                `"${(r.email || '').replace(/"/g, '""')}"`,
+                `"${(r.phone || '').replace(/"/g, '""')}"`,
+                `"${r.type || ''}"`,
+                `"${r.status || ''}"`,
+                `"${(r.category || 'Diğer').replace(/"/g, '""')}"`,
+                r.value || 0,
+                `"${r.reminderDate || ''}"`,
+                `"${(r.reminderNote || '').replace(/"/g, '""')}"`,
+                `"${(r.notes || '').replace(/"/g, '""').replace(/\n/g, ' ')}"`,
+                `"${r.updatedAt || ''}"`
+            ]);
+
+            const csvContent = '\uFEFF' + [headers.join(';'), ...rows.map(e => e.join(';'))].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `LiderCRM_Rapor_${new Date().toISOString().split('T')[0]}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('CSV/Excel raporu indirildi.', 'download');
+        }
+
+        // --- BİLDİRİM (TOAST) ---
+        let toastTimeout;
+        function showToast(message, iconName = 'check-circle-2') {
+            const toast = document.getElementById('toast');
+            const msgEl = document.getElementById('toast-message');
+            const iconEl = document.getElementById('toast-icon');
+
+            msgEl.textContent = message;
+            iconEl.setAttribute('data-lucide', iconName);
+            lucide.createIcons();
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+                toast.classList.remove('translate-y-0', 'opacity-100');
+            }, 2800);
+        }
+
+        // Esc tuşu ile modalı kapatma
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeModal();
+                closeImportModal();
+            }
+        });
+
+        // Başlat
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
