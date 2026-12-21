@@ -428,6 +428,97 @@
         </div>
     </div>
 
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Ortamdan gelen Firebase yapılandırması (Kendi sunucunuzda/GitHub Pages'te kullanırken buraya kendi firebaseConfig bilginizi yapıştırabilirsiniz)
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'lider-crm-app';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let recordsColRef = null;
+
+        window.isCloudReady = false;
+
+        async function initCloudDB() {
+            if (!firebaseConfig) {
+                console.warn('Firebase config bulunamadı, geçici bellek modunda çalışılıyor.');
+                return;
+            }
+            try {
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                // RULE 3: Önce kimlik doğrulama
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                    currentUser = cred.user;
+                } else {
+                    const cred = await signInAnonymously(auth);
+                    currentUser = cred.user;
+                }
+
+                if (!currentUser) return;
+
+                // RULE 1: Public ortak koleksiyon yolu (Linki açan herkes aynı veriyi görür)
+                recordsColRef = collection(db, 'artifacts', appId, 'public', 'data', 'crm_records');
+                window.isCloudReady = true;
+
+                // Gerçek zamanlı dinleyici (RULE 2: orderBy/where kullanmadan basit collection sorgusu)
+                onSnapshot(recordsColRef, (snapshot) => {
+                    if (snapshot.empty) {
+                        // İlk kurulumda veritabanı boşsa demo verileri buluta yükle
+                        window.seedDemoDataToCloud();
+                        return;
+                    }
+                    const cloudRecords = [];
+                    snapshot.forEach((docSnap) => {
+                        cloudRecords.push({ id: docSnap.id, ...docSnap.data() });
+                    });
+                    // Bellekte en yeni tarihe göre sırala
+                    cloudRecords.sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+                    window.applyCloudRecords(cloudRecords);
+                }, (error) => {
+                    console.error('Firestore dinleme hatası:', error);
+                    window.showToast('Bulut bağlantısında hata oluştu.', 'alert-circle');
+                });
+            } catch (err) {
+                console.error('Bulut başlatma hatası:', err);
+            }
+        }
+
+        window.saveRecordToCloud = async function(record) {
+            if (!window.isCloudReady || !currentUser || !db) return;
+            try {
+                const ref = doc(db, 'artifacts', appId, 'public', 'data', 'crm_records', record.id);
+                await setDoc(ref, record);
+            } catch (err) {
+                console.error('Bulut kayıt hatası:', err);
+                window.showToast('Kayıt buluta gönderilemedi.', 'alert-circle');
+            }
+        };
+
+        window.deleteRecordFromCloud = async function(id) {
+            if (!window.isCloudReady || !currentUser || !db) return;
+            try {
+                const ref = doc(db, 'artifacts', appId, 'public', 'data', 'crm_records', id);
+                await deleteDoc(ref);
+            } catch (err) {
+                console.error('Bulut silme hatası:', err);
+                window.showToast('Kayıt buluttan silinemedi.', 'alert-circle');
+            }
+        };
+
+        window.addEventListener('DOMContentLoaded', () => {
+            initCloudDB();
+        });
+    </script>
+
     <script>
         // --- SABİTLER & DEMO VERİLER ---
         const STORAGE_KEY = 'lider_crm_records_v1';
@@ -552,26 +643,26 @@
 
         // --- BAŞLATMA & YARDIMCI FONKSİYONLAR ---
         function init() {
-            try {
-                const saved = localStorage.getItem(STORAGE_KEY);
-                if (saved) {
-                    records = JSON.parse(saved);
-                } else {
-                    records = JSON.parse(JSON.stringify(DEMO_DATA));
-                    persistRecords();
-                }
-            } catch (e) {
-                console.error('Veri yükleme hatası:', e);
-                records = JSON.parse(JSON.stringify(DEMO_DATA));
-            }
+            // İlk açılışta bellek içi demo verileri göster; bulut hazır olduğunda otomatik güncellenir
+            records = JSON.parse(JSON.stringify(DEMO_DATA));
             switchView('table');
         }
 
-        function persistRecords() {
-            try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
-            } catch (e) {
-                console.error('Veri kaydetme hatası:', e);
+        window.applyCloudRecords = function(cloudRecords) {
+            records = cloudRecords;
+            renderAll();
+        };
+
+        window.seedDemoDataToCloud = function() {
+            if (!window.isCloudReady) return;
+            DEMO_DATA.forEach(item => {
+                window.saveRecordToCloud(item);
+            });
+        };
+
+        function persistRecords(changedRecord = null) {
+            if (window.isCloudReady && changedRecord) {
+                window.saveRecordToCloud(changedRecord);
             }
         }
 
@@ -621,7 +712,9 @@
             const id = document.getElementById('record-id').value;
             if (!id) return;
             records = records.filter(r => r.id !== id);
-            persistRecords();
+            if (window.isCloudReady) {
+                window.deleteRecordFromCloud(id);
+            }
             closeModal();
             renderAll();
             showToast('Kayıt silindi.', 'trash-2');
@@ -1030,7 +1123,7 @@
                     type: 'Sistem',
                     text: `Durum "${oldStatus}" → "${newStatus}" olarak güncellendi.`
                 });
-                persistRecords();
+                persistRecords(rec);
                 renderAll();
                 showToast(`Durum "${newStatus}" olarak güncellendi.`);
             }
@@ -1144,7 +1237,7 @@
             });
             rec.updatedAt = new Date().toISOString().split('T')[0];
             textEl.value = '';
-            persistRecords();
+            persistRecords(rec);
             renderHistoryTimeline(rec.history);
             lucide.createIcons();
             showToast('Aktivite notu geçmişe eklendi.');
@@ -1209,6 +1302,7 @@
                         });
                     }
                     records[idx] = { ...old, ...data, history: hist };
+                    persistRecords(records[idx]);
                     showToast('Kayıt başarıyla güncellendi.');
                 }
             } else {
@@ -1218,10 +1312,10 @@
                 }
                 const newRec = { id: 'rec-' + Date.now(), ...data, history: hist };
                 records.unshift(newRec);
+                persistRecords(newRec);
                 showToast('Yeni kayıt eklendi.');
             }
 
-            persistRecords();
             closeModal();
             renderAll();
         }
@@ -1241,7 +1335,7 @@
                 text: 'Kayıt tek tıkla "Mevcut Müşteri" olarak dönüştürüldü.'
             });
 
-            persistRecords();
+            persistRecords(rec);
             closeModal();
             renderAll();
             showToast(`${rec.name} başarıyla "Mevcut Müşteri" olarak dönüştürüldü!`, 'user-check');
@@ -1361,7 +1455,9 @@
         function confirmCSVImport() {
             if (pendingImportRecords.length === 0) return;
             records = [...pendingImportRecords, ...records];
-            persistRecords();
+            if (window.isCloudReady) {
+                pendingImportRecords.forEach(item => window.saveRecordToCloud(item));
+            }
             closeImportModal();
             renderAll();
             showToast(`${pendingImportRecords.length} kayıt başarıyla içe aktarıldı!`, 'upload');
